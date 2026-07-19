@@ -1,0 +1,76 @@
+/* Reset : supprime les marges par défaut du navigateur */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+/* La structure principale : sidebar + contenu côte à côte */
+.app {
+  display: flex;
+  height: 100vh; /* 100% de la hauteur de l'écran */
+}
+
+/* ---- SIDEBAR ---- */
+.sidebar {
+  width: 220px;
+  background: #1a1a2e;
+  color: white;
+  padding: 20px;
+  display: flex;
+  flex-direction: column; /* empile les éléments verticalement */
+  gap: 30px;
+}
+
+.logo {
+  font-size: 18px;
+  font-weight: bold;
+  color: #4fc3f7;
+}
+
+.nav-item {
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #aaaaaa;
+  margin-bottom: 4px;
+}
+
+/* L'élément actif (sélectionné) est mis en valeur */
+.nav-item.active {
+  background: #4fc3f7;
+  color: #1a1a2e;
+  font-weight: bold;
+}
+
+.nav-item:hover {
+  background: #2a2a4e;
+  color: white;
+}
+
+/* ---- CONTENU PRINCIPAL ---- */
+.contenu {
+  flex: 1;
+  padding: 40px;
+  background: #f0f4f8;
+}
+
+.contenu h1 {
+  font-size: 28px;
+  color: #1a1a2e;
+  margin-bottom: 10px;
+}
+
+.contenu p {
+  color: #666;
+}
+/* Cache toutes les sections par défaut */
+.section {
+  display: none;
+}
+
+/* Affiche uniquement la section active */
+.section.active {
+  display: block;
+}
