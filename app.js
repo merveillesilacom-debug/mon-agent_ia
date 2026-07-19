@@ -32,7 +32,7 @@ document.getElementById('btn-envoyer').addEventListener('click', async function(
   if (!question) return;
   messages.innerHTML += `<p><strong>Vous :</strong> ${question}</p>`;
   input.value = '';
-  const reponse = await fetch('http://localhost:3000/chat', {
+  const reponse = await fetch('https://mon-agent-ia-zl1e.onrender.com/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: question })
@@ -51,7 +51,7 @@ mailsSection.innerHTML = `
 
 async function chargerMails() {
   try {
-    const reponse = await fetch('http://localhost:3000/mails');
+    const reponse = await fetch('https://mon-agent-ia-zl1e.onrender.com /mails');
     const mails = await reponse.json();
     const liste = document.getElementById('mail-liste');
     const status = document.getElementById('mail-status');
