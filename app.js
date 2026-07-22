@@ -51,7 +51,7 @@ mailsSection.innerHTML = `
 
 async function chargerMails() {
   try {
-    const reponse = await fetch('https://mon-agent-ia-zl1e.onrender.com /mails');
+    const reponse = await fetch('https://mon-agent-ia-zl1e.onrender.com/mails');
     const mails = await reponse.json();
     const liste = document.getElementById('mail-liste');
     const status = document.getElementById('mail-status');
@@ -100,17 +100,15 @@ financesSection.innerHTML = `
 
 async function chargerFinances() {
   try {
-    const reponse = await fetch('http://localhost:3000/finances/test');
+    const reponse = await fetch('https://mon-agent-ia-zl1e.onrender.com/finances/test');
     const data = await reponse.json();
 
-    // Calcul par catégorie
     const parCategorie = {};
     data.depenses.forEach(function(d) {
       if (!parCategorie[d.categorie]) parCategorie[d.categorie] = 0;
       parCategorie[d.categorie] += parseFloat(d.montant);
     });
 
-    // Stats globales
     const abonnements = data.depenses.filter(d => d.type === 'Abonnement');
     const factures = data.depenses.filter(d => d.type === 'Facture');
     const totalAbo = abonnements.reduce((s, d) => s + parseFloat(d.montant), 0);
@@ -131,7 +129,6 @@ async function chargerFinances() {
       </div>
     `;
 
-    // Barres par catégorie
     const maxMontant = Math.max(...Object.values(parCategorie));
     let barres = `<div style="margin:16px 0;">
       <div style="font-weight:bold; color:#1a1a2e; margin-bottom:10px;">Par catégorie :</div>`;
@@ -152,7 +149,6 @@ async function chargerFinances() {
     });
     barres += `</div>`;
 
-    // Tableau groupé par catégorie
     let tableau = `
       <table style="width:100%; border-collapse:collapse; font-size:13px; margin-top:16px;">
         <thead>
@@ -191,14 +187,14 @@ async function chargerFinances() {
     document.getElementById('tableau-finances').innerHTML = barres + tableau;
 
     document.getElementById('btn-excel').addEventListener('click', function() {
-      window.location.href = 'http://localhost:3000/excel/test';
+      window.location.href = 'https://mon-agent-ia-zl1e.onrender.com/excel/test';
     });
 
     document.getElementById('btn-compte-rendu').addEventListener('click', async function() {
       const div = document.getElementById('compte-rendu-resultat');
       div.style.display = 'block';
       div.textContent = '⏳ Mistral analyse vos dépenses...';
-      const reponse = await fetch('http://localhost:3000/compte-rendu');
+      const reponse = await fetch('https://mon-agent-ia-zl1e.onrender.com/compte-rendu');
       const data = await reponse.json();
       div.textContent = data.compteRendu;
     });
