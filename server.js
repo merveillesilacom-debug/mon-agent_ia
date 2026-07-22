@@ -7,7 +7,9 @@ const { google } = require('googleapis');
 const fs = require('fs');
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin: 'https://merveillesilacom-debug.github.io'
+}));
 app.use(express.json());
 
 // ---- MISTRAL ----
