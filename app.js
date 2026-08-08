@@ -45,9 +45,19 @@ document.getElementById('btn-envoyer').addEventListener('click', async function(
 const mailsSection = document.getElementById('mails');
 mailsSection.innerHTML = `
   <h1>Mails 📧</h1>
-  <p id="mail-status">Chargement de vos mails...</p>
+  <button id="btn-gmail" style="
+    margin-bottom:16px; padding:10px 20px; background:#4285F4;
+    color:white; border:none; border-radius:8px; cursor:pointer; font-size:14px;">
+    🔗 Connecter Gmail
+  </button>
+  <p id="mail-status">Cliquez sur "Connecter Gmail" si vos mails ne s'affichent pas.</p>
   <div id="mail-liste"></div>
 `;
+
+document.getElementById('btn-gmail').addEventListener('click', function() {
+  window.open('https://mon-agent-ia-zl1e.onrender.com/auth/gmail', '_blank');
+  setTimeout(chargerMails, 5000);
+});
 
 async function chargerMails() {
   try {
