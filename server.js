@@ -21,7 +21,7 @@ const mistral = new Mistral({
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
- 'https://mon-agent-ia-zl1e.onrender.com/auth/callback'
+  'https://mon-agent-ia-zl1e.onrender.com/auth/callback'
 );
 
 // Charge le token si déjà connecté
@@ -87,47 +87,99 @@ app.get('/mails', async function(req, res) {
 });
 
 // ---- FINANCES ----
-// Route finances avec données de test et catégories
-app.get('/finances/test', async function(req, res) {
-  const depensesTest = [
-    { from: 'Netflix', subject: 'Votre abonnement mensuel', date: '01/07/2026', montant: '15.99', type: 'Abonnement', categorie: '🎬 Streaming' },
-    { from: 'Spotify', subject: 'Reçu de paiement', date: '01/07/2026', montant: '9.99', type: 'Abonnement', categorie: '🎵 Musique' },
-    { from: 'EDF', subject: 'Votre facture de juillet', date: '05/07/2026', montant: '87.50', type: 'Facture', categorie: '💡 Énergie' },
-    { from: 'Orange', subject: 'Facture téléphone juillet', date: '02/07/2026', montant: '29.99', type: 'Abonnement', categorie: '📱 Téléphone' },
-    { from: 'Amazon', subject: 'Confirmation de commande', date: '03/07/2026', montant: '45.00', type: 'Achat', categorie: '🛒 Shopping' },
-    { from: 'Canal+', subject: 'Prélèvement abonnement', date: '05/07/2026', montant: '22.99', type: 'Abonnement', categorie: '🎬 Streaming' },
-    { from: 'Carrefour', subject: 'Votre ticket de caisse', date: '04/07/2026', montant: '67.30', type: 'Achat', categorie: '🍔 Alimentation' },
-    { from: 'H&M', subject: 'Votre commande', date: '06/07/2026', montant: '34.99', type: 'Achat', categorie: '👗 Vêtements' },
-    { from: 'Pharmacie', subject: 'Ordonnance juillet', date: '07/07/2026', montant: '12.50', type: 'Achat', categorie: '💊 Santé' },
-    { from: 'Loyer', subject: 'Prélèvement loyer juillet', date: '01/07/2026', montant: '550.00', type: 'Facture', categorie: '🏠 Logement' },
-    { from: 'Steam', subject: 'Achat jeu vidéo', date: '05/07/2026', montant: '19.99', type: 'Achat', categorie: '🎮 Loisirs' }
-  ];
+// Fonction réutilisable pour récupérer les dépenses depuis Gmail
+async function recupererDepenses() {
+  const gmail = google.gmail({ version: 'v1', auth: oauth2Client });
+  const liste = await gmail.users.messages.list({
+    userId: 'me',
+    maxResults: 50
+  });
 
-  const total = depensesTest.reduce((sum, d) => sum + parseFloat(d.montant), 0);
-  res.json({ depenses: depensesTest, total: total.toFixed(2) });
+  const motsCles = ['facture', 'invoice', 'abonnement', 'paiement', 'reçu', 'receipt', 'subscription', 'prélèvement', 'order', 'commande', 'confirmation', 'achat'];
+
+  const categories = {
+    'netflix': '🎬 Streaming',
+    'spotify': '🎵 Musique',
+    'canal': '🎬 Streaming',
+    'edf': '💡 Énergie',
+    'engie': '💡 Énergie',
+    'orange': '📱 Téléphone',
+    'sfr': '📱 Téléphone',
+    'free': '📱 Téléphone',
+    'amazon': '🛒 Shopping',
+    'cdiscount': '🛒 Shopping',
+    'carrefour': '🍔 Alimentation',
+    'leclerc': '🍔 Alimentation',
+    'h&m': '👗 Vêtements',
+    'zara': '👗 Vêtements',
+    'pharmacie': '💊 Santé',
+    'loyer': '🏠 Logement',
+    'steam': '🎮 Loisirs',
+    'playstation': '🎮 Loisirs'
+  };
+
+  const resultats = [];
+
+  await Promise.all(
+    liste.data.messages.map(async function(msg) {
+      const detail = await gmail.users.messages.get({
+        userId: 'me',
+        id: msg.id,
+        format: 'metadata',
+        metadataHeaders: ['From', 'Subject', 'Date']
+      });
+
+      const headers = detail.data.payload.headers;
+      const subject = headers.find(h => h.name === 'Subject')?.value || '';
+      const from = headers.find(h => h.name === 'From')?.value || '';
+      const date = headers.find(h => h.name === 'Date')?.value || '';
+
+      const estFinancier = motsCles.some(mot =>
+        subject.toLowerCase().includes(mot) ||
+        from.toLowerCase().includes(mot)
+      );
+
+      if (estFinancier) {
+        const montantMatch = subject.match(/(\d+[.,]\d{2})\s*€|€\s*(\d+[.,]\d{2})/);
+        const montant = montantMatch ? montantMatch[1] || montantMatch[2] : '0.00';
+
+        const fromLower = from.toLowerCase();
+        let categorie = '🛒 Shopping';
+        for (const [mot, cat] of Object.entries(categories)) {
+          if (fromLower.includes(mot)) {
+            categorie = cat;
+            break;
+          }
+        }
+
+        resultats.push({ from, subject, date, montant, type: 'Dépense', categorie });
+      }
+    })
+  );
+
+  return resultats;
+}
+
+// Route finances avec vrais mails Gmail
+app.get('/finances/test', async function(req, res) {
+  try {
+    const depenses = await recupererDepenses();
+    const total = depenses.reduce((sum, d) => sum + parseFloat(d.montant), 0);
+    res.json({ depenses, total: total.toFixed(2) });
+  } catch (erreur) {
+    console.log('Erreur finances :', erreur.message);
+    res.json({ erreur: erreur.message });
+  }
 });
 
 // Route pour générer le compte rendu mensuel avec Mistral
 app.get('/compte-rendu', async function(req, res) {
-  const depenses = [
-    { from: 'Netflix', categorie: '🎬 Streaming', montant: 15.99 },
-    { from: 'Spotify', categorie: '🎵 Musique', montant: 9.99 },
-    { from: 'EDF', categorie: '💡 Énergie', montant: 87.50 },
-    { from: 'Orange', categorie: '📱 Téléphone', montant: 29.99 },
-    { from: 'Amazon', categorie: '🛒 Shopping', montant: 45.00 },
-    { from: 'Canal+', categorie: '🎬 Streaming', montant: 22.99 },
-    { from: 'Carrefour', categorie: '🍔 Alimentation', montant: 67.30 },
-    { from: 'H&M', categorie: '👗 Vêtements', montant: 34.99 },
-    { from: 'Pharmacie', categorie: '💊 Santé', montant: 12.50 },
-    { from: 'Loyer', categorie: '🏠 Logement', montant: 550.00 },
-    { from: 'Steam', categorie: '🎮 Loisirs', montant: 19.99 }
-  ];
-
-  const resume = depenses.map(d =>
-    `${d.from} (${d.categorie}) : ${d.montant}€`
-  ).join('\n');
-
   try {
+    const depenses = await recupererDepenses();
+    const resume = depenses.map(d =>
+      `${d.from} (${d.categorie}) : ${d.montant}€`
+    ).join('\n');
+
     const reponse = await mistral.chat.complete({
       model: 'mistral-small-latest',
       messages: [
@@ -137,7 +189,7 @@ app.get('/compte-rendu', async function(req, res) {
         },
         {
           role: 'user',
-          content: `Voici mes dépenses de juillet 2026 :\n${resume}\n\nFais un compte rendu mensuel avec : le total, la répartition par catégorie, et 3 conseils personnalisés.`
+          content: `Voici mes dépenses récentes :\n${resume}\n\nFais un compte rendu mensuel avec : le total, la répartition par catégorie, et 3 conseils personnalisés.`
         }
       ]
     });
@@ -155,15 +207,17 @@ app.get('/compte-rendu', async function(req, res) {
 app.get('/excel/test', async function(req, res) {
   try {
     const ExcelJS = require('exceljs');
+    const depenses = await recupererDepenses();
+
     const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Rapport Juillet 2026');
+    const sheet = workbook.addWorksheet('Rapport Finances');
 
     sheet.columns = [
-      { header: 'Expéditeur', key: 'from', width: 20 },
-      { header: 'Sujet', key: 'subject', width: 35 },
+      { header: 'Expéditeur', key: 'from', width: 30 },
+      { header: 'Sujet', key: 'subject', width: 40 },
       { header: 'Catégorie', key: 'categorie', width: 20 },
       { header: 'Type', key: 'type', width: 15 },
-      { header: 'Date', key: 'date', width: 15 },
+      { header: 'Date', key: 'date', width: 20 },
       { header: 'Montant (€)', key: 'montant', width: 15 }
     ];
 
@@ -174,23 +228,9 @@ app.get('/excel/test', async function(req, res) {
       fgColor: { argb: 'FF1a1a2e' }
     };
 
-    const depenses = [
-      { from: 'Netflix', subject: 'Votre abonnement mensuel', categorie: '🎬 Streaming', type: 'Abonnement', date: '01/07/2026', montant: 15.99 },
-      { from: 'Spotify', subject: 'Reçu de paiement', categorie: '🎵 Musique', type: 'Abonnement', date: '01/07/2026', montant: 9.99 },
-      { from: 'EDF', subject: 'Votre facture de juillet', categorie: '💡 Énergie', type: 'Facture', date: '05/07/2026', montant: 87.50 },
-      { from: 'Orange', subject: 'Facture téléphone juillet', categorie: '📱 Téléphone', type: 'Abonnement', date: '02/07/2026', montant: 29.99 },
-      { from: 'Amazon', subject: 'Confirmation de commande', categorie: '🛒 Shopping', type: 'Achat', date: '03/07/2026', montant: 45.00 },
-      { from: 'Canal+', subject: 'Prélèvement abonnement', categorie: '🎬 Streaming', type: 'Abonnement', date: '05/07/2026', montant: 22.99 },
-      { from: 'Carrefour', subject: 'Votre ticket de caisse', categorie: '🍔 Alimentation', type: 'Achat', date: '04/07/2026', montant: 67.30 },
-      { from: 'H&M', subject: 'Votre commande', categorie: '👗 Vêtements', type: 'Achat', date: '06/07/2026', montant: 34.99 },
-      { from: 'Pharmacie', subject: 'Ordonnance juillet', categorie: '💊 Santé', type: 'Achat', date: '07/07/2026', montant: 12.50 },
-      { from: 'Loyer', subject: 'Prélèvement loyer juillet', categorie: '🏠 Logement', type: 'Facture', date: '01/07/2026', montant: 550.00 },
-      { from: 'Steam', subject: 'Achat jeu vidéo', categorie: '🎮 Loisirs', type: 'Achat', date: '05/07/2026', montant: 19.99 }
-    ];
-
     depenses.forEach(function(d) { sheet.addRow(d); });
 
-    const total = depenses.reduce((s, d) => s + d.montant, 0);
+    const total = depenses.reduce((s, d) => s + parseFloat(d.montant), 0);
     const totalRow = sheet.addRow({
       from: '', subject: '', categorie: '', type: '',
       date: 'TOTAL', montant: total.toFixed(2)
@@ -202,7 +242,7 @@ app.get('/excel/test', async function(req, res) {
     };
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename=rapport-juillet-2026.xlsx');
+    res.setHeader('Content-Disposition', 'attachment; filename=rapport-finances.xlsx');
     await workbook.xlsx.write(res);
     res.end();
 
